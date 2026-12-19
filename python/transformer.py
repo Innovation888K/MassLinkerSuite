@@ -274,12 +274,14 @@ if __name__ == "__main__":
     Train the Transformer classifier on MassLinker datasets.
 
     This training script loads a merged MassLinker dataset, splits original
-    samples into training and test partitions, expands the training partition
-    with augmented samples, and trains the Transformer classifier using weighted
-    focal loss.
+    samples into training, validation and test partitions, expands the training
+    partition with augmented samples, and trains the Transformer classifier
+    using weighted focal loss.
 
-    The best model is saved according to test accuracy, and the final model is
-    saved after all epochs.
+    The best model is selected according to validation accuracy, so the test
+    partition never takes part in model selection. The final model is saved
+    after all epochs, and the test partition is evaluated once with the
+    validation-selected model.
     """
     log_filename = f"training_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
 
@@ -315,10 +317,17 @@ if __name__ == "__main__":
     #     x, y, test_size=0.2, random_state=42, stratify=y
     # )
 
-    # Split original samples into training and test partitions.
-    train_idx, test_idx = train_test_split(
-        [i for i in range(len(x))], test_size=0.2, random_state=42, stratify=y
+    # Split original samples into training, validation and test partitions at a
+    # 6:2:2 ratio. Model selection uses the validation partition only.
+    train_idx, holdout_idx = train_test_split(
+        [i for i in range(len(x))], test_size=0.4, random_state=42, stratify=y
     )
+    val_idx, test_idx = train_test_split(
+        holdout_idx, test_size=0.5, random_state=42, stratify=y[holdout_idx].numpy()
+    )
+
+    x_val = x[[i for i in val_idx]]
+    y_val = torch.tensor(y[[i for i in val_idx]], dtype=torch.long)
 
     x_test = x[[i for i in test_idx]]
     y_test = torch.tensor(y[[i for i in test_idx]], dtype=torch.long)
@@ -354,9 +363,11 @@ if __name__ == "__main__":
     best_accuracy = 0
 
     train_dataset = TensorDataset(x_train, y_train)
+    val_dataset = TensorDataset(x_val, y_val)
     test_dataset = TensorDataset(x_test, y_test)
 
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+    val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
 
     # criterion = nn.CrossEntropyLoss()
@@ -388,49 +399,70 @@ if __name__ == "__main__":
             train_total += batch_y.size(0)
             train_correct += (predicted == batch_y).sum().item()
 
+        # Evaluate on the validation partition, which selects the best model.
         model.eval()
 
-        test_loss = 0.0
-        test_correct = 0
-        test_total = 0
+        val_loss = 0.0
+        val_correct = 0
+        val_total = 0
 
         with torch.no_grad():
-            for batch_x, batch_y in test_loader:
+            for batch_x, batch_y in val_loader:
                 batch_x, batch_y = batch_x.to(device), batch_y.to(device)
 
                 outputs = model(batch_x)
                 loss = criterion(outputs, batch_y)
 
-                test_loss += loss.item()
+                val_loss += loss.item()
 
                 _, predicted = torch.max(outputs.data, 1)
-                test_total += batch_y.size(0)
-                test_correct += (predicted == batch_y).sum().item()
+                val_total += batch_y.size(0)
+                val_correct += (predicted == batch_y).sum().item()
 
         train_accuracy = 100 * train_correct / train_total
-        test_accuracy = 100 * test_correct / test_total
+        val_accuracy = 100 * val_correct / val_total
 
         scheduler.step()
 
         logger.info(f'Epoch [{epoch + 1}/{num_epochs}]')
         logger.info(f'Train loss: {train_loss / len(train_loader):.4f}, Train accuracy: {train_accuracy:.2f}%')
-        logger.info(f'Test loss: {test_loss / len(test_loader):.4f}, Test accuracy: {test_accuracy:.2f}%')
+        logger.info(f'Validation loss: {val_loss / len(val_loader):.4f}, Validation accuracy: {val_accuracy:.2f}%')
         logger.info(f'Learning rate: {optimizer.param_groups[0]["lr"]:.6f}')
         logger.info('-' * 60)
 
         # print(f'Epoch [{epoch + 1}/{num_epochs}]')
         # print(f'Train loss: {train_loss / len(train_loader):.4f}, Train accuracy: {train_accuracy:.2f}%')
-        # print(f'Test loss: {test_loss / len(test_loader):.4f}, Test accuracy: {test_accuracy:.2f}%')
+        # print(f'Validation loss: {val_loss / len(val_loader):.4f}, Validation accuracy: {val_accuracy:.2f}%')
         # print(f'Learning rate: {optimizer.param_groups[0]["lr"]:.6f}')
         # print('-' * 60)
 
-        if test_accuracy >= best_accuracy:
-            best_accuracy = test_accuracy
+        # Keep the checkpoint with the highest validation accuracy.
+        if val_accuracy >= best_accuracy:
+            best_accuracy = val_accuracy
             torch.save(model.state_dict(), 'best_model.pth')
-            logger.info(f'Best model saved. Test accuracy: {best_accuracy:.2f}%')
-            # print(f'Best model saved. Test accuracy: {best_accuracy:.2f}%')
+            logger.info(f'Best model saved. Validation accuracy: {best_accuracy:.2f}%')
+            # print(f'Best model saved. Validation accuracy: {best_accuracy:.2f}%')
 
-    # print(f"Training completed. Best test accuracy: {best_accuracy:.2f}%")
-    logger.info(f"Training completed. Best test accuracy: {best_accuracy:.2f}%")
+    # print(f"Training completed. Best validation accuracy: {best_accuracy:.2f}%")
+    logger.info(f"Training completed. Best validation accuracy: {best_accuracy:.2f}%")
 
     torch.save(model.state_dict(), 'final_model.pth')
+
+    # Report the test partition once, using the validation-selected checkpoint.
+    model.load_state_dict(torch.load('best_model.pth', map_location=device))
+    model.eval()
+
+    test_correct = 0
+    test_total = 0
+
+    with torch.no_grad():
+        for batch_x, batch_y in test_loader:
+            batch_x, batch_y = batch_x.to(device), batch_y.to(device)
+
+            outputs = model(batch_x)
+
+            _, predicted = torch.max(outputs.data, 1)
+            test_total += batch_y.size(0)
+            test_correct += (predicted == batch_y).sum().item()
+
+    logger.info(f"Test accuracy of the best validation model: {100 * test_correct / test_total:.2f}%")

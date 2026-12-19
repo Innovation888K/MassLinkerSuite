@@ -25,6 +25,7 @@ import seaborn as sns
 import torch
 import xgboost as xgb
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.feature_selection import f_classif
 from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix, roc_curve, auc
 from sklearn.preprocessing import StandardScaler, label_binarize
 from sklearn.svm import SVC
@@ -182,9 +183,15 @@ class ML_models:
         Test data structure containing MassLinker features and metadata.
     y_test : tuple or list
         Test labels.
+    anova : bool, optional
+        If True, ANOVA feature selection is applied before fitting. The F scores
+        are computed on the training partition only, so no test information
+        enters the selection. Disabled by default.
+    anova_k : int, optional
+        Number of features kept by the ANOVA selection when `anova` is True.
     """
 
-    def __init__(self, x_train, y_train, x_test, y_test):
+    def __init__(self, x_train, y_train, x_test, y_test, anova=False, anova_k=200):
         """
         Initialize the model wrapper and construct all supported classifiers.
         """
@@ -201,6 +208,13 @@ class ML_models:
         self.SVM = None
         self.lgb = None
         self.predict_result = list()
+
+        # Optional ANOVA feature selection, enabled through the constructor.
+        self.anova = anova
+        self.anova_k = anova_k
+        self.anova_idx = None
+        self.x_fit = None
+        self.x_pred = None
 
         self.load_data(x_train, y_train, x_test, y_test)
         self.init_SVM()
@@ -314,17 +328,33 @@ class ML_models:
         else:
             self.idx = 4
 
+        # Flatten the token tensors once and keep the matrices used for fitting
+        # and for prediction, so both sides see the same feature set.
+        x_fit = data_transform(self.x_train[0])
+        x_pred = data_transform(self.x_test[0])
+
+        # ANOVA feature selection is computed on the training partition only and
+        # the selected columns are then applied to the test partition.
+        if self.anova:
+            scores, _ = f_classif(x_fit, self.y_train[self.idx])
+            self.anova_idx = np.argsort(np.nan_to_num(scores))[::-1][:self.anova_k]
+            x_fit = x_fit[:, self.anova_idx]
+            x_pred = x_pred[:, self.anova_idx]
+
+        self.x_fit = x_fit
+        self.x_pred = x_pred
+
         print("Fitting RF")
-        self.RF.fit(data_transform(self.x_train[0]), self.y_train[self.idx])
+        self.RF.fit(self.x_fit, self.y_train[self.idx])
 
         print("Fitting SVm")
-        self.SVM.fit(data_transform(self.x_train[0]), self.y_train[self.idx])
+        self.SVM.fit(self.x_fit, self.y_train[self.idx])
 
         print("Fitting XGB")
-        self.XGB.fit(data_transform(self.x_train[0]), self.y_train[self.idx])
+        self.XGB.fit(self.x_fit, self.y_train[self.idx])
 
         print("Fitting LGB")
-        self.lgb.fit(data_transform(self.x_train[0]), self.y_train[self.idx])
+        self.lgb.fit(self.x_fit, self.y_train[self.idx])
 
     def prediction(self):
         """
@@ -333,10 +363,10 @@ class ML_models:
         Predictions are stored in `self.predict_result` in the order:
         SVM, XGBoost, random forest, and LightGBM.
         """
-        self.predict_result.append(self.SVM.predict(data_transform(self.x_test[0])))
-        self.predict_result.append(self.XGB.predict(data_transform(self.x_test[0])))
-        self.predict_result.append(self.RF.predict(data_transform(self.x_test[0])))
-        self.predict_result.append(self.lgb.predict(data_transform(self.x_test[0])))
+        self.predict_result.append(self.SVM.predict(self.x_pred))
+        self.predict_result.append(self.XGB.predict(self.x_pred))
+        self.predict_result.append(self.RF.predict(self.x_pred))
+        self.predict_result.append(self.lgb.predict(self.x_pred))
 
     def validation(self, pos_label=1):
         """
@@ -368,9 +398,9 @@ class ML_models:
         The probability outputs are used for ROC and AUC visualization.
         """
         self.predict_proba_result = {
-            'XGB': self.XGB.predict_proba(data_transform(self.x_test[0])),
-            'RF': self.RF.predict_proba(data_transform(self.x_test[0])),
-            'LGB': self.lgb.predict_proba(data_transform(self.x_test[0]))[:, :2]
+            'XGB': self.XGB.predict_proba(self.x_pred),
+            'RF': self.RF.predict_proba(self.x_pred),
+            'LGB': self.lgb.predict_proba(self.x_pred)[:, :2]
         }
 
     def plot_combined_roc(self, figsize=(12, 8), save_path=None, addition_ROCs=None,

@@ -18,6 +18,12 @@
 #       Ionization polarity. Supported values are "positive" and "negative".
 #   args[4] : root
 #       Root directory containing compound/pathway annotations and RBF_fit.R.
+#   args[5] : group
+#       Optional. MS-DIAL-style grouping of related ions, "true" or "false".
+#       Default is "false", which keeps the single-ion representation.
+#   args[6] : profile_align
+#       Optional. Peak-shape based retention-time alignment, "true" or "false".
+#       Default is "true".
 
 args <- commandArgs(trailingOnly = TRUE)
 work_dir <- args[1] 
@@ -34,6 +40,63 @@ pol=args[3]
 # print(pol)
 
 root=args[4]
+
+# Optional encoder parameters. Calls that pass only the four positional
+# arguments keep the defaults, so both parameters stay optional.
+group = if (length(args) >= 5) tolower(args[5]) == "true" else FALSE
+profile_align = if (length(args) >= 6) tolower(args[6]) == "true" else TRUE
+
+# Mass differences of related ions relative to the protonated molecule in
+# positive mode and relative to the deprotonated molecule in negative mode.
+RELATED_ION_SHIFTS_POSITIVE = c(1.00335483507, 2.00670967014, 21.9819440122,
+                                 37.9558816981, 17.0265486001, -18.0105646863)
+RELATED_ION_SHIFTS_NEGATIVE = c(1.00335483507, 2.00670967014, 35.9766777, 79.9261627,
+                                 46.0054785, 60.0211274, 62.9956364, 21.9819440122,
+                                 37.9558816981, -18.0105646863, -43.9898292)
+GROUP_PPM = 15
+GROUP_RT_TOL = 6
+
+# Sum the trace of every related-ion window into the compound trace when the
+# related ion co-elutes with the compound. Windows are taken at the compound
+# reference m/z shifted by the related-ion mass difference, and co-elution is
+# the distance between the two apex retention times.
+add_related_ion_signals = function(mz_zip_frame, peaks, rt_raw, compound_detail, shifts) {
+  for (j in seq_len(ncol(mz_zip_frame))) {
+    compound_trace = mz_zip_frame[, j]
+
+    # A compound without signal has no related ion to group.
+    if (sum(compound_trace) == 0) {
+      next
+    }
+
+    reference_mz = (compound_detail$mz_min[j] + compound_detail$mz_max[j]) / 2
+    apex = which.max(compound_trace)
+
+    for (shift in shifts) {
+      target_mz = reference_mz + shift
+      tol = target_mz * GROUP_PPM / 1e6
+
+      related_trace = vapply(peaks, function(x) {
+        x = data.frame(x)
+        keep = x[x[, 1] < target_mz + tol & x[, 1] > target_mz - tol, ]
+        sum(keep$intensity[keep$intensity > 1000])
+      }, numeric(1))
+
+      if (sum(related_trace) == 0) {
+        next
+      }
+
+      if (abs(rt_raw[which.max(related_trace)] - rt_raw[apex]) > GROUP_RT_TOL) {
+        next
+      }
+
+      compound_trace = compound_trace + related_trace
+      mz_zip_frame[, j] = compound_trace
+    }
+  }
+
+  return(mz_zip_frame)
+}
 
 # Process each raw LC-MS file in the working directory.
 for (f in list.files(work_dir)) {
@@ -79,8 +142,17 @@ for (f in list.files(work_dir)) {
   peaks = ProtGenerics::peaks(object = file1)
   rt = ProtGenerics::rtime(object = file2)
 
-  # Normalize retention time to a 0-1800 scale.
-  rt=(rt-rt[1])/rt[length(rt)]*1800
+  # Raw retention times are kept for the co-elution test of the grouping option.
+  rt_raw = rt
+
+  # Normalize retention time to a 0-1800 scale. The peak-shape based alignment
+  # uses the min/max span of the run, which keeps the fitted centres comparable
+  # across runs with different acquisition durations.
+  if (profile_align) {
+    rt=(rt-min(rt))/(max(rt)-min(rt))*1800
+  } else {
+    rt=(rt-rt[1])/rt[length(rt)]*1800
+  }
 
   # Optional retention-time orientation correction retained for compatibility.
   # if(pol_init=="High"){
@@ -125,6 +197,13 @@ for (f in list.files(work_dir)) {
     })
 
     mz_zip_frame=data.frame(do.call(rbind,mz_zip))
+
+    # Optional MS-DIAL-style grouping of related ions, disabled by default.
+    if (group && ncol(mz_zip_frame) > 0) {
+      shifts = if (pol == "positive") RELATED_ION_SHIFTS_POSITIVE else RELATED_ION_SHIFTS_NEGATIVE
+      mz_zip_frame = add_related_ion_signals(mz_zip_frame, peaks, rt_raw,
+                                             pathway_compounds_detail_res, shifts)
+    }
 
     # Optional intermediate saving retained for compatibility.
     # save(mz_zip_frame,file=paste0(paste0(output_folder,"\\mz_zip\\"),kegg_pathways_id[i],"_mz_zip.Rda"))
