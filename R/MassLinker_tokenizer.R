@@ -98,8 +98,13 @@ add_related_ion_signals = function(mz_zip_frame, peaks, rt_raw, compound_detail,
   return(mz_zip_frame)
 }
 
-# Process each raw LC-MS file in the working directory.
+# Process each raw LC-MS file in the working directory. The retention-time
+# sidecars written by the augmentation are not raw files and are skipped.
 for (f in list.files(work_dir)) {
+  if (grepl("\\.rt\\.json$", f)) {
+    next
+  }
+
   file_name=paste0(work_dir,"\\",f)
 
   # Load compound annotation and KEGG pathway metadata.
@@ -144,6 +149,29 @@ for (f in list.files(work_dir)) {
 
   # Raw retention times are kept for the co-elution test of the grouping option.
   rt_raw = rt
+
+  # Retention-time perturbation stored by the augmentation. With the
+  # profile-based alignment it is applied to the fitted centres after fitting,
+  # because a shift written into the raw scans would be removed by the
+  # alignment.
+  sidecar_shift_set = FALSE
+  center_shift = 0
+  sidecar = paste0(file_name, ".rt.json")
+  if (profile_align && file.exists(sidecar)) {
+    sidecar_text = paste(readLines(sidecar, warn = FALSE), collapse = " ")
+    matched = regmatches(
+      sidecar_text,
+      regexpr("\"shift_seconds\"[[:space:]]*:[[:space:]]*[-+0-9.eE]+", sidecar_text)
+    )
+    if (length(matched) == 1) {
+      shift_seconds = as.numeric(sub(".*:[[:space:]]*", "", matched))
+      rt_span = max(rt_raw) - min(rt_raw)
+      if (is.finite(shift_seconds) && rt_span > 0) {
+        center_shift = shift_seconds * 1800 / rt_span
+        sidecar_shift_set = TRUE
+      }
+    }
+  }
 
   # Normalize retention time to a 0-1800 scale. The peak-shape based alignment
   # uses the min/max span of the run, which keeps the fitted centres comparable
@@ -219,6 +247,11 @@ for (f in list.files(work_dir)) {
         #   rbf_model=list(centers=0,weights=0,sigma=0)
         # }else{
           rbf_model=rbf_fit(x,y,20,30,c(5,60),max_iterations = 10)
+
+        # Apply the augmentation shift to the fitted centres.
+        if (sidecar_shift_set) {
+          rbf_model[["centers"]] = rbf_model[["centers"]] + center_shift
+        }
         # }
 
         rbf_model[["centers"]]=data.frame(rbf_model[["centers"]])

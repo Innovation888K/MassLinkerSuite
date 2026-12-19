@@ -12,6 +12,13 @@
 #       Directory used to save augmented raw files.
 #   args[3] : enhance_num
 #       Number of augmented files generated for each input file.
+#   args[4] : profile_align
+#       Optional. Peak-shape based retention-time alignment, "true" or "false".
+#       Default is "true". When "true", the retention-time perturbation is not
+#       written into the raw scans, because the alignment would remove it; it is
+#       stored in a <file>.rt.json sidecar and applied to the fitted RBF centres
+#       after alignment. When "false", the perturbation is applied to the raw
+#       retention times.
 
 library(mzR)
 
@@ -19,6 +26,10 @@ args <- commandArgs(trailingOnly = TRUE)
 work_dir <- args[1]
 output <- args[2]
 enhance_num <- as.integer(args[3])
+
+# Optional parameter. Calls that pass only the three positional arguments keep
+# the default, so the parameter stays optional.
+profile_align <- if (length(args) >= 4) tolower(args[4]) == "true" else TRUE
 
 # Create the output directory if it does not already exist.
 dir.create(output, showWarnings = FALSE, recursive = TRUE)
@@ -45,6 +56,13 @@ for (file_name in files) {
 
   # Generate sample-level retention-time shifts.
   rt_diff <- rnorm(enhance_num, mean = 0, sd = 10)
+
+  # With the profile-based alignment the raw retention times stay untouched, so
+  # the drawn shift is limited to the range the run can absorb without negative
+  # retention times.
+  if (profile_align) {
+    rt_diff <- pmax(rt_diff, -min(rt))
+  }
 
   for (i in seq_len(enhance_num)) {
     # Apply scan-level m/z and intensity perturbations.
@@ -75,14 +93,28 @@ for (file_name in files) {
       return(as.matrix(x))
     })
 
-    # Apply sample-level retention-time perturbation.
+    # Apply sample-level retention-time perturbation. With the profile-based
+    # alignment the raw retention times are left untouched, because the
+    # alignment would remove a shift written into the scans; the shift is
+    # stored in a sidecar and applied to the fitted centres after alignment.
     header_i <- header
-    header_i$retentionTime <- rt + rt_diff[i]
-    header_i$retentionTime[header_i$retentionTime < 0] <- 0
+    if (!profile_align) {
+      header_i$retentionTime <- rt + rt_diff[i]
+      header_i$retentionTime[header_i$retentionTime < 0] <- 0
+    }
 
     # Prefix the original filename with the augmentation index.
     sample_name <- basename(file_name)
     output_file <- file.path(output, paste0(i, "-", sample_name))
+
+    # Store the retention-time shift for the profile-based alignment.
+    if (profile_align) {
+      writeLines(
+        sprintf('{"shift_seconds": %.9f, "rt_last_seconds": %.9f, "profile_align": true}',
+                rt_diff[i], rt[length(rt)]),
+        con = paste0(output_file, ".rt.json")
+      )
+    }
 
     message("Writing: ", output_file)
 
