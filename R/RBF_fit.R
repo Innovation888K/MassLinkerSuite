@@ -59,7 +59,7 @@ rbf_predict = function(rbf_model, x) {
 
 sample_by_intensity=function(sample_time,intensity_list,candidates){
   # Sample RBF centers according to signal intensity distribution.
-  set.seed(50)
+  set.seed(42)
 
   ret=c()
   prefix_sum=numeric(length = length(intensity_list)+1)
