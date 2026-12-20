@@ -46,6 +46,12 @@ root=args[4]
 group = if (length(args) >= 5) tolower(args[5]) == "true" else FALSE
 profile_align = if (length(args) >= 6) tolower(args[6]) == "true" else TRUE
 
+# Resolve the paths once, because the file loop changes the working directory.
+work_dir = normalizePath(work_dir, mustWork = TRUE)
+root = normalizePath(root, mustWork = TRUE)
+dir.create(outputs, showWarnings = FALSE, recursive = TRUE)
+outputs = normalizePath(outputs, mustWork = TRUE)
+
 # Mass differences of related ions relative to the protonated molecule in
 # positive mode and relative to the deprotonated molecule in negative mode.
 RELATED_ION_SHIFTS_POSITIVE = c(1.00335483507, 2.00670967014, 21.9819440122,
@@ -105,15 +111,15 @@ for (f in list.files(work_dir)) {
     next
   }
 
-  file_name=paste0(work_dir,"\\",f)
+  file_name=file.path(work_dir,f)
 
   # Load compound annotation and KEGG pathway metadata.
-  load(file=paste0(root,"\\compounds_detail_res.Rda"))
-  load(file=paste0(root,"\\kegg_pathways.Rda"))
-  load(file=paste0(root,"\\kegg_pathways_id.Rda"))
+  load(file=file.path(root,"compounds_detail_res.Rda"))
+  load(file=file.path(root,"kegg_pathways.Rda"))
+  load(file=file.path(root,"kegg_pathways_id.Rda"))
 
   # Load the RBF fitting function.
-  source(paste0(root,"\\RBF_fit.R"))
+  source(file.path(root,"RBF_fit.R"))
 
   output_folder=paste0(outputs)
 
@@ -191,7 +197,6 @@ for (f in list.files(work_dir)) {
 
   rm(list=c("file1", "file2"))
 
-  dir.create(paste0(output_folder,"\\mz_zip"),showWarnings = FALSE)
   
   # Iterate through all KEGG pathways and build RBF-derived token features.
   pb <- txtProgressBar(style = 3)
@@ -277,12 +282,12 @@ for (f in list.files(work_dir)) {
   })
   
   # Derive the sample name from the raw file name.
-  f_name=strsplit(file_name,"\\\\")[[1]]
-  f_name=strsplit(f_name[length(f_name)],"\\.")[[1]][1]
+  f_name=basename(file_name)
+  f_name=strsplit(f_name,"\\.")[[1]][1]
 
   # Create one output folder per sample.
-  dir.create(paste0(output_folder,"\\",f_name), showWarnings = FALSE)
-  setwd(paste0(output_folder,"\\",f_name))
+  dir.create(file.path(output_folder,f_name), showWarnings = FALSE)
+  setwd(file.path(output_folder,f_name))
   
   # Save tokenized pathway-level features into an Excel workbook.
   wb <- openxlsx::createWorkbook()

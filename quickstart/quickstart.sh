@@ -1,122 +1,21 @@
 #!/usr/bin/env bash
-
+# MassLinker Suite quick start: encode, build the dataset, train and evaluate classifiers.
+# Usage: bash quickstart/quickstart.sh   (run from the repository root)
 set -e
 
-# ============================================================
-# MassLinker Suite Quick Start
-#
-# This script runs a minimal MassLinker workflow:
-#   1. Tokenize mzML files using the R tokenizer
-#   2. Build an ExcelDataset object from tokenized outputs
-#   3. Run downstream distance-based differential analysis
-#
-# Usage:
-#   bash quick_start.sh
-#
-# Before running this script, please prepare:
-#   - mzML files in ./data/mzML
-#   - sample label file at ./data/target.xlsx
-#   - pathway annotation file at ./metadata/pathway_compound_detail.csv
-# ============================================================
+# Configuration: input mzML folder, label file and output folders.
+WORK_DIR="./demodata"; TARGET="./data/target.xlsx"; POLARITY="positive"
+OUT="./quickstart_out"; TOKENS="$OUT/tokens"; DATASET="$OUT/dataset.joblib"; RESULTS="$OUT/results"
 
+# Step 0: prepare the output folders and check the label file.
+mkdir -p "$TOKENS" "$RESULTS"
+[ -f "$TARGET" ] || { echo "Missing $TARGET with columns filename, label, is_positive"; exit 1; }
 
-# -----------------------------
-# User-configurable parameters
-# -----------------------------
+# Step 1: encode the mzML files into MassLinker tokens.
+Rscript ./R/MassLinker_tokenizer.R "$WORK_DIR" "$TOKENS" "$POLARITY" ./R
 
-WORK_DIR="./data/mzML"
-TOKEN_OUTPUT_DIR="./data/MassLinker_tokens"
-POLARITY="positive"
+# Step 2: build the dataloader object from the tokens and the label file.
+PYTHONPATH=./python python ./quickstart/build_dataset.py --data_path "$TOKENS" --target_path "$TARGET" --output_path "$DATASET" --mode origin
 
-TARGET_FILE="./data/target.xlsx"
-DATASET_OUTPUT="./data/processed_dataset.joblib"
-
-METADATA_FILE="./metadata/pathway_compound_detail.csv"
-
-CACHE_DIR="./cache"
-RESULTS_DIR="./results"
-
-# Optional analysis parameters
-P_VALUE_CUTOFF=0.01
-TOP_P_VALUE_N=20
-TOP_PEAK_N=2000
-
-
-# -----------------------------
-# Step 0. Create directories
-# -----------------------------
-
-mkdir -p ./data
-mkdir -p "${TOKEN_OUTPUT_DIR}"
-mkdir -p "${CACHE_DIR}"
-mkdir -p "${RESULTS_DIR}"
-
-
-echo "============================================================"
-echo "MassLinker Suite Quick Start"
-echo "============================================================"
-echo "Input mzML directory:      ${WORK_DIR}"
-echo "Token output directory:    ${TOKEN_OUTPUT_DIR}"
-echo "Polarity:                  ${POLARITY}"
-echo "Target file:               ${TARGET_FILE}"
-echo "Dataset output:            ${DATASET_OUTPUT}"
-echo "Annotation file:           ${METADATA_FILE}"
-echo "Results directory:         ${RESULTS_DIR}"
-echo "============================================================"
-
-
-# -----------------------------
-# Step 1. Run MassLinker tokenizer
-# -----------------------------
-
-echo ""
-echo "[Step 1/3] Running MassLinker tokenizer..."
-
-Rscript ./R/MassLinker_tokenizer.R \
-  "${WORK_DIR}" \
-  "${TOKEN_OUTPUT_DIR}" \
-  "${POLARITY}"
-
-echo "[Step 1/3] Tokenization finished."
-
-
-# -----------------------------
-# Step 2. Build ExcelDataset object
-# -----------------------------
-
-echo ""
-echo "[Step 2/3] Building ExcelDataset object..."
-
-python ./python/build_dataset.py \
-  --data_path "${TOKEN_OUTPUT_DIR}" \
-  --target_path "${TARGET_FILE}" \
-  --output_path "${DATASET_OUTPUT}" \
-  --mode origin
-
-echo "[Step 2/3] Dataset saved to ${DATASET_OUTPUT}."
-
-
-# -----------------------------
-# Step 3. Run downstream pipeline
-# -----------------------------
-
-echo ""
-echo "[Step 3/3] Running downstream MassLinker analysis..."
-
-python ./python/run_masslinker_pipeline.py \
-  --dataset_path "${DATASET_OUTPUT}" \
-  --annotation_path "${METADATA_FILE}" \
-  --cache_dir "${CACHE_DIR}" \
-  --results_dir "${RESULTS_DIR}" \
-  --p_value_cutoff "${P_VALUE_CUTOFF}" \
-  --top_p_value_n "${TOP_P_VALUE_N}" \
-  --top_peak_n "${TOP_PEAK_N}"
-
-echo "[Step 3/3] Downstream analysis finished."
-
-
-echo ""
-echo "============================================================"
-echo "Quick Start completed successfully."
-echo "Results are saved in: ${RESULTS_DIR}"
-echo "============================================================"
+# Step 3: train the classifiers and evaluate them with 5-fold validation.
+PYTHONPATH=./python python -c "import ML_model_validation as m; m.fold_n_valid('$DATASET','quickstart','$RESULTS',5,'single')"
