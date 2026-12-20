@@ -59,11 +59,19 @@ The script stops with a message when the label file is missing. The input folder
 
 # Test Data
 
-Quick-start test data is available on Zenodo:
+The repository ships raw test data in `./demodata`:
+
+- 236 mzML files of the MTBLS1122 cohort in positive ion mode, about 19 GB in total
+- the 235 samples of the cohort plus one additional file
+- raw files, so they are the input of the encoding step of the quick start
+
+The quick start needs a label file at `./data/target.xlsx` with one row per mzML file name. That file is not part of the repository.
+
+Tokenized test data is available on Zenodo:
 
 https://zenodo.org/records/20607249
 
-The test data is derived from the positive ion mode of the MTBLS1122 dataset after MassLinker tokenization. It includes:
+It is derived from the positive ion mode of the MTBLS1122 dataset after MassLinker tokenization and includes:
 
 - `1122.joblib`: MassLinker-tokenized dataset in `ExcelDataset` format.
 - `1122.xlsx`: Corresponding target/label file.
