@@ -25,13 +25,22 @@ MassLinker Suite contains both Python and R modules. We recommend using a clean 
 
 ## Quick Start
 
-MassLinker Suite provides a minimal bash-based quick-start workflow that runs tokenization, dataset construction, and downstream differential analysis.
+MassLinker Suite provides a one-command quick start that encodes the raw files, builds the dataset, trains the classifiers and evaluates them with 5-fold validation.
 
-Before running the quick-start script, please prepare:
+Run it from the repository root with the script for your system:
 
-- mzML files in `./data/mzML`
+```bash
+bash quickstart/quickstart.sh
+```
+
+```bat
+quickstart\quickstart.bat
+```
+
+Before running, please prepare:
+
+- mzML files in `./demodata`, which is the input folder set at the top of the script
 - sample label file at `./data/target.xlsx`
-- pathway annotation file at `./metadata/pathway_compound_detail.csv`
 
 The `target.xlsx` file should contain at least three columns:
 
@@ -40,11 +49,13 @@ The `target.xlsx` file should contain at least three columns:
 | sample_001 | control | 0 |
 | sample_002 | disease | 1 |
 
-Run the complete quick-start workflow:
+The script stops with a message when the label file is missing. The input folder, the polarity and the output folder are set at the top of the script. Results are written to `./quickstart_out`:
 
-```bash
-bash quick_start.sh
-```
+| Output | Content |
+|---|---|
+| `tokens/` | MassLinker tokens, one folder per sample |
+| `dataset.joblib` | Dataset object used for training |
+| `results/quickstart/` | One `fold*.xlsx` per validation fold |
 
 # Test Data
 
