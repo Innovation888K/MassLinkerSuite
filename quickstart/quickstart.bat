@@ -3,8 +3,8 @@ REM MassLinker Suite quick start: encode, build the dataset, train and evaluate 
 REM Usage: quickstart\quickstart.bat   (run from the repository root)
 
 REM Configuration: input mzML folder, label file and output folders.
-set WORK_DIR=demodata
-set TARGET=data/target.xlsx
+set WORK_DIR=smoketest
+set TARGET=smoketest/target.xlsx
 set POLARITY=positive
 set OUT=quickstart_out
 set TOKENS=%OUT%/tokens
@@ -23,5 +23,5 @@ REM Step 2: build the dataloader object from the tokens and the label file.
 set PYTHONPATH=python
 python quickstart\build_dataset.py --data_path "%TOKENS%" --target_path "%TARGET%" --output_path "%DATASET%" --mode origin
 
-REM Step 3: train the classifiers and evaluate them with 5-fold validation.
-python -c "import ML_model_validation as m; m.fold_n_valid('%DATASET%','quickstart','%RESULTS%',5,'single')"
+REM Step 3: train the classifiers on three fixed folds with seed 42 and evaluate them.
+python -c "import random, numpy as np; random.seed(42); np.random.seed(42); import ML_model_validation as m; m.fold_n_valid('%DATASET%','quickstart','%RESULTS%',3,'single')"

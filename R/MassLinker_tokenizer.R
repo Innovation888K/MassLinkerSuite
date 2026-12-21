@@ -104,13 +104,9 @@ add_related_ion_signals = function(mz_zip_frame, peaks, rt_raw, compound_detail,
   return(mz_zip_frame)
 }
 
-# Process each raw LC-MS file in the working directory. The retention-time
-# sidecars written by the augmentation are not raw files and are skipped.
-for (f in list.files(work_dir)) {
-  if (grepl("\\.rt\\.json$", f)) {
-    next
-  }
-
+# Process each raw LC-MS file in the working directory. Label files and
+# retention-time sidecars are not raw files, so only MS extensions are read.
+for (f in list.files(work_dir, pattern="\\.(mzML|mzXML|mzml|mzxml|cdf|CDF)$")) {
   file_name=file.path(work_dir,f)
 
   # Load compound annotation and KEGG pathway metadata.

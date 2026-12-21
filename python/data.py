@@ -103,7 +103,7 @@ class ExcelDataset(Dataset):
         name = []
         is_positives = []
 
-        for filename in tqdm(os.listdir(data_path)):
+        for filename in tqdm(sorted(os.listdir(data_path))):
             # In enhanced mode, remove the augmentation prefix before matching
             # the sample name to the target metadata table.
             if mode == "enhance":

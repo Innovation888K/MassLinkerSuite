@@ -25,7 +25,7 @@ MassLinker Suite contains both Python and R modules. We recommend using a clean 
 
 ## Quick Start
 
-MassLinker Suite provides a one-command quick start that encodes the raw files, builds the dataset, trains the classifiers and evaluates them with 5-fold validation.
+MassLinker Suite provides a one-command quick start that encodes the raw files, builds the dataset, trains the classifiers and evaluates them on three fixed folds with seed 42.
 
 Run it from the repository root with the script for your system:
 
@@ -37,12 +37,7 @@ bash quickstart/quickstart.sh
 quickstart\quickstart.bat
 ```
 
-Before running, please prepare:
-
-- mzML files in `./demodata`, which is the input folder set at the top of the script
-- sample label file at `./data/target.xlsx`
-
-The `target.xlsx` file should contain at least three columns:
+By default the scripts read the small example in `./smoketest`. To use your own data, set the input folder and the label file at the top of the script. The label file should contain at least three columns:
 
 | filename | label | is_positive |
 |---|---|---|
@@ -57,6 +52,28 @@ The script stops with a message when the label file is missing. The input folder
 | `dataset.joblib` | Dataset object used for training |
 | `results/quickstart/` | One `fold*.xlsx` per validation fold |
 
+## Smoke Test
+
+`smoke_test.sh` runs the same three steps on the small example in `./smoketest`:
+
+```bash
+bash smoke_test.sh
+```
+
+`smoke_test.ipynb` runs the same three steps as a notebook and keeps the outputs of a full run:
+
+```bash
+jupyter nbconvert --to notebook --execute --inplace smoke_test.ipynb
+```
+
+The folder contains:
+
+- six raw mzML files of the MTBLS1122 cohort in positive ion mode, three controls and three cancer samples, truncated to the first 60 scans
+- `target.xlsx` with the columns filename, label and is_positive
+- `sample_deviation.xlsx` with the fixed sample division that seed 42 and three folds produce
+
+The split is deterministic. The sample folders are read in sorted order, the fold assignment uses seed 42 with three folds, and the resulting division is the one recorded in `sample_deviation.xlsx`. Results are written to `./smoke_out`.
+
 # Test Data
 
 The repository ships raw test data in `./demodata`:
@@ -65,7 +82,7 @@ The repository ships raw test data in `./demodata`:
 - the 235 samples of the cohort plus one additional file
 - raw files, so they are the input of the encoding step of the quick start
 
-The quick start needs a label file at `./data/target.xlsx` with one row per mzML file name. That file is not part of the repository.
+The quick start reads `./smoketest` by default. Running it on `./demodata` needs a label file with one row per mzML file name, and that file is not part of the repository.
 
 Tokenized test data is available on Zenodo:
 
