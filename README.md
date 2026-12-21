@@ -25,7 +25,7 @@ MassLinker Suite contains both Python and R modules. We recommend using a clean 
 
 ## Quick Start
 
-MassLinker Suite provides a one-command quick start that encodes the raw files, builds the dataset, trains the classifiers and evaluates them on three fixed folds with seed 42.
+MassLinker Suite provides a one-command quick start that encodes the raw files, builds the dataset, trains the classifiers and evaluates them on five fixed folds with seed 42.
 
 Run it from the repository root with the script for your system:
 
@@ -70,9 +70,9 @@ The folder contains:
 
 - six raw mzML files of the MTBLS1122 cohort in positive ion mode, three controls and three cancer samples, truncated to the first 60 scans
 - `target.xlsx` with the columns filename, label and is_positive
-- `sample_deviation.xlsx` with the fixed sample division that seed 42 and three folds produce
+- `sample_deviation.xlsx` with the fixed sample division that seed 42 and five folds produce
 
-The split is deterministic. The sample folders are read in sorted order, the fold assignment uses seed 42 with three folds, and the resulting division is the one recorded in `sample_deviation.xlsx`. Results are written to `./smoke_out`.
+The split is deterministic. The sample folders are read in sorted order, the fold assignment uses seed 42 with five folds, and the resulting division is the one recorded in `sample_deviation.xlsx`. Results are written to `./smoke_out`.
 
 # Test Data
 

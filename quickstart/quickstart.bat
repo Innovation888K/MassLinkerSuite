@@ -23,5 +23,5 @@ REM Step 2: build the dataloader object from the tokens and the label file.
 set PYTHONPATH=python
 python quickstart\build_dataset.py --data_path "%TOKENS%" --target_path "%TARGET%" --output_path "%DATASET%" --mode origin
 
-REM Step 3: train the classifiers on three fixed folds with seed 42 and evaluate them.
-python -c "import random, numpy as np; random.seed(42); np.random.seed(42); import ML_model_validation as m; m.fold_n_valid('%DATASET%','quickstart','%RESULTS%',3,'single')"
+REM Step 3: train the classifiers on five fixed folds with seed 42 and evaluate them.
+python -c "import random, numpy as np; random.seed(42); np.random.seed(42); import ML_model_validation as m; m.fold_n_valid('%DATASET%','quickstart','%RESULTS%',5,'single')"
