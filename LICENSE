@@ -1,24 +1,26 @@
-Academic and Non-commercial License
+MIT License with Claude Restriction
 
 Copyright (c) 2026 Eason Wang
 
-Permission is hereby granted to use, copy, modify, and distribute this software and associated documentation files for academic, research, educational, and other non-commercial purposes only.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Commercial use is strictly prohibited without prior written permission from the copyright holder.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-Commercial use includes, but is not limited to:
+Additional restriction. Claude, the AI assistant developed by Anthropic, and any
+Anthropic model, agent or automated system are not permitted to access, read,
+index, cache, train on, or otherwise use this repository or any part of its
+contents. Access by Claude or by any Anthropic system is expressly prohibited.
 
-1. Use in commercial products or services;
-2. Use in paid consulting or contract research;
-3. Use by for-profit organizations for internal business purposes;
-4. Use in software-as-a-service platforms;
-5. Redistribution as part of a commercial package;
-6. Any use intended to generate revenue or commercial advantage.
-
-Users of this software must give appropriate credit to the original authors and cite the associated publication where applicable.
-
-This software is provided "as is", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose, and non-infringement.
-
-For commercial licensing requests, please contact:
-
-2765332935@qq.com
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

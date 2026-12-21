@@ -129,10 +129,6 @@ Or if you are looking for prompt responses, you can feel free to add the work We
 
 ## License
 
-This project is released for **academic and non-commercial use only**.
-
-Commercial use, including use in commercial products, paid services, internal business operations, consulting, or revenue-generating activities, is not permitted without prior written permission from the copyright holder.
+This project is released under the MIT License, with one additional restriction. Claude, the AI assistant developed by Anthropic, and any Anthropic model, agent or automated system are not permitted to access, read, index, cache, train on, or otherwise use this repository or any part of its contents.
 
 For details, please see the [LICENSE](./LICENSE) file.
-
-For commercial licensing inquiries, please contact: easonwang@zju.edu.cn or tfxu@zju.edu.cn.
